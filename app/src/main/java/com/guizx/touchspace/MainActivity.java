@@ -1,194 +1,190 @@
 package com.guizx.touchspace;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.SeekBar;
-import android.widget.TextView;
-
-import java.util.Locale;
+import android.widget.*;
 
 public class MainActivity extends Activity {
+    private android.content.SharedPreferences prefs;
+    private SeekBar seekX, seekY;
+    private TextView valueX, valueY;
+    private boolean pendingStart = false;
 
-    private TextView valueX;
-    private TextView valueY;
-    private SeekBar seekX;
-    private SeekBar seekY;
-
-    private int colorBackground = Color.rgb(12, 12, 20);
-    private int colorCard = Color.rgb(27, 26, 42);
-    private int colorAccent = Color.rgb(157, 112, 255);
-    private int colorText = Color.WHITE;
-    private int colorMuted = Color.rgb(170, 166, 190);
+    private final int bg = Color.rgb(12,12,20);
+    private final int card = Color.rgb(27,26,42);
+    private final int accent = Color.rgb(157,112,255);
+    private final int muted = Color.rgb(170,166,190);
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        buildInterface();
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("touchspace", MODE_PRIVATE);
+        buildUI();
     }
 
-    private void buildInterface() {
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingStart && Settings.canDrawOverlays(this)) {
+            pendingStart = false;
+            startOverlay();
+        }
+    }
+
+    private void buildUI() {
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(colorBackground);
+        scroll.setBackgroundColor(bg);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(22), dp(30), dp(22), dp(24));
-
+        root.setPadding(dp(22),dp(30),dp(22),dp(24));
         scroll.addView(root);
 
-        TextView title = text("TouchSpace", 30, true, colorText);
+        TextView title = text("TouchSpace",30,true,Color.WHITE);
         root.addView(title);
+        addSpace(root,8);
+        root.addView(text("Painel flutuante de controle X/Y",14,false,muted));
+        addSpace(root,28);
 
-        TextView subtitle = text(
-                "Controle independente de sensibilidade X e Y",
-                14, false, colorMuted
-        );
-        addSpace(root, 8);
-        root.addView(subtitle);
+        valueX = text("",26,true,accent);
+        seekX = slider(root,"Horizontal (X)",valueX,"x");
+        addSpace(root,20);
 
-        addSpace(root, 30);
+        valueY = text("",26,true,accent);
+        seekY = slider(root,"Vertical (Y)",valueY,"y");
+        addSpace(root,22);
 
-        valueX = text("1.0x", 27, true, colorAccent);
-        seekX = createSlider(root, "Horizontal (X)", valueX);
-
-        addSpace(root, 22);
-
-        valueY = text("1.0x", 27, true, colorAccent);
-        seekY = createSlider(root, "Vertical (Y)", valueY);
-
-        addSpace(root, 28);
-
-        Button reset = new Button(this);
-        reset.setText("RESTAURAR PADRÃO");
-        reset.setTextColor(Color.WHITE);
-        reset.setAllCaps(false);
-        reset.setBackground(roundBackground(colorAccent, 16));
+        Button reset = button("RESTAURAR PADRÃO");
         reset.setOnClickListener(v -> {
             seekX.setProgress(0);
             seekY.setProgress(0);
         });
+        root.addView(reset,matchHeight(52));
+        addSpace(root,14);
 
-        root.addView(reset, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
-        ));
-
-        addSpace(root, 26);
+        Button activate = button("ATIVAR BOTÃO FLUTUANTE");
+        activate.setOnClickListener(v -> {
+            if (!Settings.canDrawOverlays(this)) {
+                pendingStart = true;
+                Intent i = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())
+                );
+                startActivity(i);
+            } else {
+                startOverlay();
+            }
+        });
+        root.addView(activate,matchHeight(56));
+        addSpace(root,20);
 
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(dp(17), dp(17), dp(17), dp(17));
-        info.setBackground(roundBackground(colorCard, 16));
-
-        TextView infoTitle = text("Status do sistema", 17, true, colorText);
-        info.addView(infoTitle);
-
-        addSpace(info, 9);
-
-        TextView status = text(
-                "Interface inicial funcionando. A alteração real dos eventos de toque ainda não está implementada.",
-                13, false, colorMuted
-        );
-        info.addView(status);
-
-        addSpace(root, 20);
+        info.setPadding(dp(16),dp(16),dp(16),dp(16));
+        info.setBackground(round(card,16));
+        info.addView(text("Como usar",17,true,Color.WHITE));
+        addSpace(info,8);
+        info.addView(text(
+            "Ative a sobreposição, autorize o TouchSpace e volte ao aplicativo. A bolinha ficará sobre outros apps. Toque nela para abrir os controles.",
+            13,false,muted
+        ));
+        addSpace(root,18);
         root.addView(info);
 
         setContentView(scroll);
     }
 
-    private SeekBar createSlider(
-            LinearLayout root,
-            String label,
-            TextView value
-    ) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(17), dp(17), dp(17), dp(17));
-        card.setBackground(roundBackground(colorCard, 16));
+    private SeekBar slider(LinearLayout root,String name,TextView value,String key) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16),dp(16),dp(16),dp(12));
+        box.setBackground(round(card,16));
 
-        TextView heading = text(label, 17, true, colorText);
-        card.addView(heading);
-
-        addSpace(card, 10);
-        card.addView(value);
+        box.addView(text(name,17,true,Color.WHITE));
+        addSpace(box,8);
+        box.addView(value);
 
         SeekBar seek = new SeekBar(this);
         seek.setMax(18);
-        seek.setProgress(0);
+        int saved = prefs.getInt(key,0);
+        seek.setProgress(Math.max(0,Math.min(18,saved)));
         seek.setProgressTintList(
-                android.content.res.ColorStateList.valueOf(colorAccent)
-        );
+            android.content.res.ColorStateList.valueOf(accent));
         seek.setThumbTintList(
-                android.content.res.ColorStateList.valueOf(colorAccent)
-        );
+            android.content.res.ColorStateList.valueOf(accent));
+
+        value.setText(String.format(java.util.Locale.US,"%.1fx",
+            1.0 + seek.getProgress()*0.5));
 
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(
-                    SeekBar bar, int progress, boolean fromUser
-            ) {
-                double multiplier = 1.0 + (progress * 0.5);
-                value.setText(String.format(
-                        Locale.US, "%.1fx", multiplier
-                ));
+            public void onProgressChanged(SeekBar s,int p,boolean user) {
+                double n = 1.0 + p*0.5;
+                value.setText(String.format(java.util.Locale.US,"%.1fx",n));
+                prefs.edit().putInt(key,p).apply();
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar bar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar bar) {}
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
         });
 
-        addSpace(card, 8);
-        card.addView(seek);
-
-        TextView range = text("1.0x                         10.0x", 12, false, colorMuted);
-        card.addView(range);
-
-        root.addView(card, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        ));
-
+        addSpace(box,5);
+        box.addView(seek);
+        root.addView(box,matchHeight(-2));
         return seek;
     }
 
-    private TextView text(
-            String content, int size, boolean bold, int color
-    ) {
-        TextView view = new TextView(this);
-        view.setText(content);
-        view.setTextSize(size);
-        view.setTextColor(color);
-        if (bold) view.setTypeface(null, Typeface.BOLD);
-        return view;
+    private void startOverlay() {
+        Intent i = new Intent(this,OverlayService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+        else startService(i);
+        Toast.makeText(this,"TouchSpace ativado",Toast.LENGTH_SHORT).show();
     }
 
-    private GradientDrawable roundBackground(int color, int radius) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
-        drawable.setCornerRadius(dp(radius));
-        return drawable;
+    private Button button(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        b.setBackground(round(accent,14));
+        return b;
     }
 
-    private void addSpace(LinearLayout parent, int height) {
-        View space = new View(this);
-        parent.addView(space, new LinearLayout.LayoutParams(
-                1, dp(height)
-        ));
+    private TextView text(String s,int size,boolean bold,int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if(bold) t.setTypeface(null,Typeface.BOLD);
+        return t;
     }
 
-    private int dp(int value) {
-        return (int) (value * getResources()
-                .getDisplayMetrics().density + 0.5f);
+    private GradientDrawable round(int color,int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    private LinearLayout.LayoutParams matchHeight(int h) {
+        return new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            h == -2 ? -2 : dp(h)
+        );
+    }
+
+    private void addSpace(LinearLayout l,int h) {
+        View v = new View(this);
+        l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));
+    }
+
+    private int dp(int n) {
+        return (int)(n*getResources().getDisplayMetrics().density+0.5f);
     }
 }
