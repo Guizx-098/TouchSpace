@@ -15,6 +15,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.*;
+import com.guizx.touchspace.engine.SensitivityEngine;
 
 public class MainActivity extends Activity {
     private android.content.SharedPreferences prefs;
@@ -50,6 +51,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("touchspace", MODE_PRIVATE);
+        SensitivityEngine.INSTANCE.setScaleX(1.0f + prefs.getInt("x",0)*0.5f);
+        SensitivityEngine.INSTANCE.setScaleY(1.0f + prefs.getInt("y",0)*0.5f);
         buildUI();
 
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener);
@@ -303,6 +306,9 @@ public class MainActivity extends Activity {
                 ) {
                     updateValue(value,p);
                     prefs.edit().putInt(key,p).apply();
+                    float scale = 1.0f + p * 0.5f;
+                    if ("x".equals(key)) SensitivityEngine.INSTANCE.setScaleX(scale);
+                    else if ("y".equals(key)) SensitivityEngine.INSTANCE.setScaleY(scale);
                 }
                 public void onStartTrackingTouch(SeekBar s) {}
                 public void onStopTrackingTouch(SeekBar s) {}

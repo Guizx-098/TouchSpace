@@ -1,6 +1,8 @@
 package com.guizx.touchspace.engine;
 
 public final class SensitivityEngine {
+    public static final SensitivityEngine INSTANCE = new SensitivityEngine();
+    private SensitivityEngine() {}
     private volatile float scaleX = 1.0f;
     private volatile float scaleY = 1.0f;
 

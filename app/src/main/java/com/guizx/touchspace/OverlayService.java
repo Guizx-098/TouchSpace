@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.view.*;
 import android.widget.*;
+import com.guizx.touchspace.engine.SensitivityEngine;
 
 public class OverlayService extends Service {
     private WindowManager wm;
@@ -27,6 +28,8 @@ public class OverlayService extends Service {
     public void onCreate() {
         super.onCreate();
         prefs = getSharedPreferences("touchspace",MODE_PRIVATE);
+        SensitivityEngine.INSTANCE.setScaleX(1.0f + prefs.getInt("x",0)*0.5f);
+        SensitivityEngine.INSTANCE.setScaleY(1.0f + prefs.getInt("y",0)*0.5f);
         wm = (WindowManager)getSystemService(WINDOW_SERVICE);
 
         panelWidth = Math.min(
@@ -271,6 +274,9 @@ public class OverlayService extends Service {
                 ) {
                     updateValue(value,p);
                     prefs.edit().putInt(key,p).apply();
+                    float scale = 1.0f + p * 0.5f;
+                    if ("x".equals(key)) SensitivityEngine.INSTANCE.setScaleX(scale);
+                    else if ("y".equals(key)) SensitivityEngine.INSTANCE.setScaleY(scale);
                 }
 
                 public void onStartTrackingTouch(SeekBar s) {}
