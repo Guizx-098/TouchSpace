@@ -6,6 +6,9 @@ android {
     namespace 'com.guizx.touchspace'
     compileSdk 35
 
+    implementation "dev.rikka.shizuku:api:13.1.5"
+    implementation "dev.rikka.shizuku:provider:13.1.5"
+
     defaultConfig {
         applicationId 'com.guizx.touchspace'
         minSdk 23
