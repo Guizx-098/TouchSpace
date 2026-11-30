@@ -41,6 +41,19 @@ Java_com_guizx_touchspace_ProbeUserService_nativeProbe(
         std::string msg = errorText("Abrir touchscreen");
         return env->NewStringUTF(msg.c_str());
     }
+    // Teste breve de captura exclusiva; libera imediatamente.
+    if (ioctl(touchFd, EVIOCGRAB, 1) < 0) {
+        std::string msg = errorText("EVIOCGRAB: captura não permitida");
+        close(touchFd);
+        return env->NewStringUTF(msg.c_str());
+    }
+
+    if (ioctl(touchFd, EVIOCGRAB, 0) < 0) {
+        std::string msg = errorText("EVIOCGRAB: falha ao liberar");
+        close(touchFd);
+        return env->NewStringUTF(msg.c_str());
+    }
+
     close(touchFd);
 
     int uiFd = open(
