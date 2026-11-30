@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
             .daemon(false)
             .processNameSuffix("touchspace")
             .debuggable(true)
-            .version(1);
+            .version(2);
 
             Shizuku.bindUserService(userServiceArgs, probeConnection);
 
