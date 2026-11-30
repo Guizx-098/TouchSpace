@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private TextView permissionStatus;
     private boolean pendingStart = false;
     private boolean settingsOpened = false;
+    private String lastProbeResult = "Nenhum teste executado ainda.";
     private ITouchProbe probeService;
     private boolean serviceBound = false;
     private Shizuku.UserServiceArgs userServiceArgs;
@@ -193,10 +194,13 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 String result = probeService.runProbe("/dev/input/event6");
+                lastProbeResult = result;
                 runOnUiThread(() -> new AlertDialog.Builder(this)
                     .setTitle("Resultado do teste")
                     .setMessage(result)
-                    .setPositiveButton("OK", null)
+                    .setPositiveButton("COPIAR", (dialog, which) ->
+                        copyResult(result))
+                    .setNegativeButton("FECHAR", null)
                     .show());
             } catch (RemoteException e) {
                 runOnUiThread(() -> Toast.makeText(
@@ -206,6 +210,20 @@ public class MainActivity extends Activity {
                 ).show());
             }
         }).start();
+    }
+
+    private void copyResult(String result) {
+        android.content.ClipboardManager clipboard =
+            (android.content.ClipboardManager)
+            getSystemService(CLIPBOARD_SERVICE);
+
+        clipboard.setPrimaryClip(
+            android.content.ClipData.newPlainText("TouchSpace", result)
+        );
+
+        Toast.makeText(
+            this, "Resultado copiado!", Toast.LENGTH_SHORT
+        ).show();
     }
 
     private void refreshShizukuStatus() {
@@ -346,6 +364,11 @@ public class MainActivity extends Activity {
         Button probeButton = button("TESTAR ACESSO AO TOUCH");
         probeButton.setOnClickListener(v -> runTouchProbe());
         root.addView(probeButton,matchHeight(52));
+        addSpace(root,8);
+
+        Button copyButton = button("COPIAR ÚLTIMO RESULTADO");
+        copyButton.setOnClickListener(v -> copyResult(lastProbeResult));
+        root.addView(copyButton,matchHeight(48));
         addSpace(root,24);
         updatePermissionStatus(Settings.canDrawOverlays(this));
         addSpace(root,24);
