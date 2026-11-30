@@ -5,13 +5,31 @@ plugins {
 android {
     namespace 'com.guizx.touchspace'
     compileSdk 35
+    ndkVersion "27.2.12479018"
 
     defaultConfig {
         applicationId 'com.guizx.touchspace'
         minSdk 24
         targetSdk 35
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
+
+        externalNativeBuild {
+            cmake {
+                cppFlags "-std=c++17"
+            }
+        }
+    }
+
+    buildFeatures {
+        aidl true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("src/main/cpp/CMakeLists.txt")
+            version "3.22.1"
+        }
     }
 }
 

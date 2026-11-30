@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
+import android.os.IBinder;
+import android.os.RemoteException;
 import android.content.pm.PackageManager;
 import rikka.shizuku.Shizuku;
 import android.net.Uri;
@@ -24,13 +28,16 @@ public class MainActivity extends Activity {
     private static final int SHIZUKU_REQUEST_CODE = 1001;
 
     private final Shizuku.OnBinderReceivedListener binderReceivedListener =
-        this::refreshShizukuStatus;
+        this::onShizukuBinderReceived;
     private final Shizuku.OnBinderDeadListener binderDeadListener =
         this::refreshShizukuStatus;
     private final Shizuku.OnRequestPermissionResultListener permissionListener =
         (requestCode, grantResult) -> {
             if (requestCode == SHIZUKU_REQUEST_CODE) {
                 refreshShizukuStatus();
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    startProbeService();
+                }
                 Toast.makeText(this,
                     grantResult == PackageManager.PERMISSION_GRANTED
                         ? "Autorização Shizuku concedida"
@@ -41,6 +48,28 @@ public class MainActivity extends Activity {
     private TextView permissionStatus;
     private boolean pendingStart = false;
     private boolean settingsOpened = false;
+    private ITouchProbe probeService;
+    private boolean serviceBound = false;
+    private Shizuku.UserServiceArgs userServiceArgs;
+
+    private final ServiceConnection probeConnection = new ServiceConnection() {
+        @Override
+        public void onServiceConnected(ComponentName name, IBinder binder) {
+            probeService = ITouchProbe.Stub.asInterface(binder);
+            serviceBound = true;
+            runOnUiThread(() -> Toast.makeText(
+                MainActivity.this,
+                "Serviço Shizuku conectado!",
+                Toast.LENGTH_SHORT
+            ).show());
+        }
+
+        @Override
+        public void onServiceDisconnected(ComponentName name) {
+            probeService = null;
+            serviceBound = false;
+        }
+    };
 
     private final int bg = Color.rgb(12,12,20);
     private final int card = Color.rgb(27,26,42);
@@ -91,10 +120,92 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (serviceBound && userServiceArgs != null) {
+            try {
+                Shizuku.unbindUserService(userServiceArgs, probeConnection, true);
+            } catch (Exception ignored) {}
+            serviceBound = false;
+            probeService = null;
+        }
         Shizuku.removeBinderReceivedListener(binderReceivedListener);
         Shizuku.removeBinderDeadListener(binderDeadListener);
         Shizuku.removeRequestPermissionResultListener(permissionListener);
         super.onDestroy();
+    }
+
+    private void onShizukuBinderReceived() {
+        refreshShizukuStatus();
+        runOnUiThread(() -> {
+            try {
+                if (Shizuku.checkSelfPermission()
+                        == PackageManager.PERMISSION_GRANTED) {
+                    startProbeService();
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void startProbeService() {
+        if (!Shizuku.pingBinder()) return;
+
+        if (Shizuku.checkSelfPermission()
+                != PackageManager.PERMISSION_GRANTED) return;
+
+        if (serviceBound) return;
+
+        try {
+            userServiceArgs = new Shizuku.UserServiceArgs(
+                new ComponentName(
+                    getPackageName(),
+                    ProbeUserService.class.getName()
+                )
+            )
+            .daemon(false)
+            .processNameSuffix("touchspace")
+            .debuggable(true)
+            .version(1);
+
+            Shizuku.bindUserService(userServiceArgs, probeConnection);
+
+            Toast.makeText(
+                this,
+                "Iniciando serviço de teste...",
+                Toast.LENGTH_SHORT
+            ).show();
+
+        } catch (Exception e) {
+            Toast.makeText(
+                this,
+                "Erro ao iniciar serviço: " + e.getMessage(),
+                Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private void runTouchProbe() {
+        if (probeService == null) {
+            Toast.makeText(this,
+                "Conecte o Shizuku primeiro.",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        new Thread(() -> {
+            try {
+                String result = probeService.runProbe("/dev/input/event6");
+                runOnUiThread(() -> new AlertDialog.Builder(this)
+                    .setTitle("Resultado do teste")
+                    .setMessage(result)
+                    .setPositiveButton("OK", null)
+                    .show());
+            } catch (RemoteException e) {
+                runOnUiThread(() -> Toast.makeText(
+                    this,
+                    "Falha na comunicação com Shizuku.",
+                    Toast.LENGTH_LONG
+                ).show());
+            }
+        }).start();
     }
 
     private void refreshShizukuStatus() {
@@ -135,6 +246,7 @@ public class MainActivity extends Activity {
             if (Shizuku.checkSelfPermission()
                     == PackageManager.PERMISSION_GRANTED) {
                 refreshShizukuStatus();
+                startProbeService();
                 Toast.makeText(this, "Shizuku já está autorizado",
                     Toast.LENGTH_SHORT).show();
                 return;
@@ -229,6 +341,11 @@ public class MainActivity extends Activity {
         Button shizukuButton = button("CONECTAR SHIZUKU");
         shizukuButton.setOnClickListener(v -> connectShizuku());
         root.addView(shizukuButton,matchHeight(52));
+        addSpace(root,8);
+
+        Button probeButton = button("TESTAR ACESSO AO TOUCH");
+        probeButton.setOnClickListener(v -> runTouchProbe());
+        root.addView(probeButton,matchHeight(52));
         addSpace(root,24);
         updatePermissionStatus(Settings.canDrawOverlays(this));
         addSpace(root,24);
