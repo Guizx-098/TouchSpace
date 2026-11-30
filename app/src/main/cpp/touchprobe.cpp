@@ -1,3 +1,4 @@
+#include "TouchTransformerTest.h"
 #include "TouchTransformer.h"
 #include <jni.h>
 #include <linux/input.h>
@@ -29,6 +30,10 @@ extern "C"
 JNIEXPORT jstring JNICALL
 Java_com_guizx_touchspace_ProbeUserService_nativeProbe(
         JNIEnv* env, jclass, jstring eventPath) {
+
+    if (!runTouchTransformerSelfTest()) {
+        return env->NewStringUTF("ERRO: teste interno do motor X/Y falhou.");
+    }
 
     const char* path = env->GetStringUTFChars(eventPath, nullptr);
     if (!path) {
