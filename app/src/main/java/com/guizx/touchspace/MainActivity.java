@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     private boolean pendingStart = false;
     private boolean settingsOpened = false;
     private String lastProbeResult = "Nenhum teste executado ainda.";
-    private ITouchProbe probeService;
+    private static volatile ITouchProbe probeService;
     private boolean serviceBound = false;
     private boolean serviceBinding = false;
     private boolean pendingProbe = false;
@@ -59,8 +59,10 @@ public class MainActivity extends Activity {
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
             probeService = ITouchProbe.Stub.asInterface(binder);
+            TouchBridge.attach(probeService);
             serviceBound = true;
             serviceBinding = false;
+            publishSensitivity();
             runOnUiThread(() -> {
                 Toast.makeText(
                     MainActivity.this,
@@ -77,6 +79,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
+            TouchBridge.detach(probeService);
             probeService = null;
             serviceBound = false;
             serviceBinding = false;
@@ -137,6 +140,7 @@ public class MainActivity extends Activity {
                 Shizuku.unbindUserService(userServiceArgs, probeConnection, true);
             } catch (Exception ignored) {}
             serviceBound = false;
+            TouchBridge.detach(probeService);
             probeService = null;
         }
         Shizuku.removeBinderReceivedListener(binderReceivedListener);
@@ -196,6 +200,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    public static void publishSensitivity() {
+        TouchBridge.publish();
+    }
+
     private void runTouchProbe() {
         if (probeService == null) {
             if (!Shizuku.pingBinder()) {
@@ -231,7 +239,7 @@ public class MainActivity extends Activity {
 
         new Thread(() -> {
             try {
-                String result = probeService.runProbe("/dev/input/event6");
+                String result = probeService.runProbe("/dev/input/event6", SensitivityEngine.INSTANCE.getScaleX(), SensitivityEngine.INSTANCE.getScaleY());
                 lastProbeResult = result;
                 runOnUiThread(() -> new AlertDialog.Builder(this)
                     .setTitle("Resultado do teste")
@@ -487,6 +495,7 @@ public class MainActivity extends Activity {
                     float scale = 1.0f + p * 0.5f;
                     if ("x".equals(key)) SensitivityEngine.INSTANCE.setScaleX(scale);
                     else if ("y".equals(key)) SensitivityEngine.INSTANCE.setScaleY(scale);
+                    publishSensitivity();
                 }
                 public void onStartTrackingTouch(SeekBar s) {}
                 public void onStopTrackingTouch(SeekBar s) {}

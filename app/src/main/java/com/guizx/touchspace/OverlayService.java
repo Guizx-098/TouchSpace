@@ -277,6 +277,7 @@ public class OverlayService extends Service {
                     float scale = 1.0f + p * 0.5f;
                     if ("x".equals(key)) SensitivityEngine.INSTANCE.setScaleX(scale);
                     else if ("y".equals(key)) SensitivityEngine.INSTANCE.setScaleY(scale);
+                    TouchBridge.publish();
                 }
 
                 public void onStartTrackingTouch(SeekBar s) {}

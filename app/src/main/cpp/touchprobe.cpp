@@ -29,11 +29,14 @@ static bool setAbs(int fd, int code, int minimum, int maximum) {
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_com_guizx_touchspace_ProbeUserService_nativeProbe(
-        JNIEnv* env, jclass, jstring eventPath) {
+        JNIEnv* env, jclass, jstring eventPath, jfloat scaleX, jfloat scaleY) {
 
     if (!runTouchTransformerSelfTest()) {
         return env->NewStringUTF("ERRO: teste interno do motor X/Y falhou.");
     }
+
+    TouchTransformer transformer;
+    transformer.setScale(scaleX, scaleY);
 
     const char* path = env->GetStringUTFChars(eventPath, nullptr);
     if (!path) {
@@ -135,6 +138,8 @@ Java_com_guizx_touchspace_ProbeUserService_nativeProbe(
 
     return env->NewStringUTF(
         "OK: event6 aberto; dispositivo virtual criado e destruído. "
-        "Nenhum toque real foi interceptado."
+        "Nenhum toque real foi interceptado. "
+        "Configuração recebida: X=" + std::to_string(scaleX) +
+        " Y=" + std::to_string(scaleY)
     );
 }
