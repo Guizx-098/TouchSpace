@@ -51,6 +51,8 @@ public class MainActivity extends Activity {
     private String lastProbeResult = "Nenhum teste executado ainda.";
     private ITouchProbe probeService;
     private boolean serviceBound = false;
+    private boolean serviceBinding = false;
+    private boolean pendingProbe = false;
     private Shizuku.UserServiceArgs userServiceArgs;
 
     private final ServiceConnection probeConnection = new ServiceConnection() {
@@ -58,17 +60,26 @@ public class MainActivity extends Activity {
         public void onServiceConnected(ComponentName name, IBinder binder) {
             probeService = ITouchProbe.Stub.asInterface(binder);
             serviceBound = true;
-            runOnUiThread(() -> Toast.makeText(
-                MainActivity.this,
-                "Serviço Shizuku conectado!",
-                Toast.LENGTH_SHORT
-            ).show());
+            serviceBinding = false;
+            runOnUiThread(() -> {
+                Toast.makeText(
+                    MainActivity.this,
+                    "Serviço Shizuku conectado!",
+                    Toast.LENGTH_SHORT
+                ).show();
+
+                if (pendingProbe) {
+                    pendingProbe = false;
+                    runTouchProbe();
+                }
+            });
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
             probeService = null;
             serviceBound = false;
+            serviceBinding = false;
         }
     };
 
@@ -152,9 +163,10 @@ public class MainActivity extends Activity {
         if (Shizuku.checkSelfPermission()
                 != PackageManager.PERMISSION_GRANTED) return;
 
-        if (serviceBound) return;
+        if (serviceBound || serviceBinding) return;
 
         try {
+            serviceBinding = true;
             userServiceArgs = new Shizuku.UserServiceArgs(
                 new ComponentName(
                     getPackageName(),
@@ -175,6 +187,7 @@ public class MainActivity extends Activity {
             ).show();
 
         } catch (Exception e) {
+            serviceBinding = false;
             Toast.makeText(
                 this,
                 "Erro ao iniciar serviço: " + e.getMessage(),
@@ -185,9 +198,34 @@ public class MainActivity extends Activity {
 
     private void runTouchProbe() {
         if (probeService == null) {
+            if (!Shizuku.pingBinder()) {
+                Toast.makeText(this,
+                    "Shizuku não está conectado.",
+                    Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            try {
+                if (Shizuku.checkSelfPermission()
+                        != PackageManager.PERMISSION_GRANTED) {
+                    Shizuku.requestPermission(SHIZUKU_REQUEST_CODE);
+                    Toast.makeText(this,
+                        "Autorize o TouchSpace no Shizuku.",
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+            } catch (Exception e) {
+                Toast.makeText(this,
+                    "Não foi possível verificar o Shizuku.",
+                    Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            pendingProbe = true;
+            startProbeService();
             Toast.makeText(this,
-                "Conecte o Shizuku primeiro.",
-                Toast.LENGTH_SHORT).show();
+                "Conectando serviço. O teste começará automaticamente.",
+                Toast.LENGTH_LONG).show();
             return;
         }
 
