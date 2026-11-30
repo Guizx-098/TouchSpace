@@ -1,3 +1,4 @@
+#include "TouchTransformer.h"
 #include <jni.h>
 #include <linux/input.h>
 #include <linux/uinput.h>
