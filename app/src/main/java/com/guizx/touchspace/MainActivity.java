@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import rikka.shizuku.Shizuku;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +19,24 @@ import android.widget.*;
 public class MainActivity extends Activity {
     private android.content.SharedPreferences prefs;
     private SeekBar seekX, seekY;
+    private TextView shizukuStatus;
+    private static final int SHIZUKU_REQUEST_CODE = 1001;
+
+    private final Shizuku.OnBinderReceivedListener binderReceivedListener =
+        this::refreshShizukuStatus;
+    private final Shizuku.OnBinderDeadListener binderDeadListener =
+        this::refreshShizukuStatus;
+    private final Shizuku.OnRequestPermissionResultListener permissionListener =
+        (requestCode, grantResult) -> {
+            if (requestCode == SHIZUKU_REQUEST_CODE) {
+                refreshShizukuStatus();
+                Toast.makeText(this,
+                    grantResult == PackageManager.PERMISSION_GRANTED
+                        ? "Autorização Shizuku concedida"
+                        : "Autorização Shizuku negada",
+                    Toast.LENGTH_LONG).show();
+            }
+        };
     private TextView permissionStatus;
     private boolean pendingStart = false;
     private boolean settingsOpened = false;
@@ -32,6 +52,11 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("touchspace", MODE_PRIVATE);
         buildUI();
 
+        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener);
+        Shizuku.addBinderDeadListener(binderDeadListener);
+        Shizuku.addRequestPermissionResultListener(permissionListener);
+        refreshShizukuStatus();
+
         // Sem essa autorização, o TouchSpace não libera seu painel.
         if (!Settings.canDrawOverlays(this)) {
             pendingStart = true;
@@ -46,6 +71,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        refreshShizukuStatus();
 
         boolean allowed = Settings.canDrawOverlays(this);
         updatePermissionStatus(allowed);
@@ -57,6 +83,66 @@ public class MainActivity extends Activity {
         } else if (settingsOpened && !allowed) {
             settingsOpened = false;
             showPermissionRequired();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderReceivedListener);
+        Shizuku.removeBinderDeadListener(binderDeadListener);
+        Shizuku.removeRequestPermissionResultListener(permissionListener);
+        super.onDestroy();
+    }
+
+    private void refreshShizukuStatus() {
+        if (shizukuStatus == null) return;
+
+        runOnUiThread(() -> {
+            try {
+                if (!Shizuku.pingBinder()) {
+                    shizukuStatus.setText("SHIZUKU: NÃO CONECTADO");
+                    shizukuStatus.setTextColor(Color.rgb(255,170,100));
+                } else if (Shizuku.checkSelfPermission()
+                        == PackageManager.PERMISSION_GRANTED) {
+                    shizukuStatus.setText("SHIZUKU: CONECTADO E AUTORIZADO");
+                    shizukuStatus.setTextColor(Color.rgb(100,220,150));
+                } else {
+                    shizukuStatus.setText("SHIZUKU: CONECTADO, SEM AUTORIZAÇÃO");
+                    shizukuStatus.setTextColor(Color.rgb(255,190,100));
+                }
+            } catch (Exception e) {
+                shizukuStatus.setText("SHIZUKU: ERRO NA CONEXÃO");
+                shizukuStatus.setTextColor(Color.RED);
+            }
+        });
+    }
+
+    private void connectShizuku() {
+        try {
+            if (!Shizuku.pingBinder()) {
+                new AlertDialog.Builder(this)
+                    .setTitle("Shizuku não iniciado")
+                    .setMessage("Abra o Shizuku, inicie o serviço e volte ao TouchSpace.")
+                    .setPositiveButton("OK", null)
+                    .show();
+                refreshShizukuStatus();
+                return;
+            }
+
+            if (Shizuku.checkSelfPermission()
+                    == PackageManager.PERMISSION_GRANTED) {
+                refreshShizukuStatus();
+                Toast.makeText(this, "Shizuku já está autorizado",
+                    Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            Shizuku.requestPermission(SHIZUKU_REQUEST_CODE);
+
+        } catch (Exception e) {
+            Toast.makeText(this, "Falha ao solicitar autorização Shizuku",
+                Toast.LENGTH_LONG).show();
+            refreshShizukuStatus();
         }
     }
 
@@ -134,6 +220,13 @@ public class MainActivity extends Activity {
 
         permissionStatus = text("",13,true,Color.WHITE);
         root.addView(permissionStatus);
+        shizukuStatus = text("SHIZUKU: VERIFICANDO...",13,true,Color.WHITE);
+        root.addView(shizukuStatus);
+        addSpace(root,10);
+        Button shizukuButton = button("CONECTAR SHIZUKU");
+        shizukuButton.setOnClickListener(v -> connectShizuku());
+        root.addView(shizukuButton,matchHeight(52));
+        addSpace(root,24);
         updatePermissionStatus(Settings.canDrawOverlays(this));
         addSpace(root,24);
 
