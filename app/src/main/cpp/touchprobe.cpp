@@ -136,10 +136,11 @@ Java_com_guizx_touchspace_ProbeUserService_nativeProbe(
         return env->NewStringUTF(msg.c_str());
     }
 
-    return env->NewStringUTF(
+    const std::string message =
         "OK: event6 aberto; dispositivo virtual criado e destruído. "
         "Nenhum toque real foi interceptado. "
         "Configuração recebida: X=" + std::to_string(scaleX) +
-        " Y=" + std::to_string(scaleY)
-    );
+        " Y=" + std::to_string(scaleY);
+
+    return env->NewStringUTF(message.c_str());
 }
